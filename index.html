@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Expense Claims</title>
+<meta name="theme-color" content="#c2185b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root{
+    --pink-dark:#c2185b; --pink:#e91e63; --pink-light:#fbe4ec; --pink-mid:#f6cddc;
+    --ink:#2a2a2a; --paper:#ffffff; --bg:#f6eef1; --line:#e8d8df; --muted:#86727c;
+    --good:#1e8e5a; --good-bg:#dff5e8; --warn:#8a5a00; --warn-bg:#fdefd2; --bad:#c0392b; --bad-bg:#fde3e0;
+    --shadow:0 1px 3px rgba(60,10,30,.08), 0 4px 14px rgba(60,10,30,.05);
+    --btn:#c2185b;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --pink-dark:#f06292; --pink:#ec407a; --pink-light:#3a1f2a; --pink-mid:#4d2636;
+      --ink:#f1e6ea; --paper:#211a1d; --bg:#161113; --line:#3a2d33; --muted:#b39aa5;
+      --good:#6fd39f; --good-bg:#183326; --warn:#f2c46b; --warn-bg:#3a2e14; --bad:#ff8a7a; --bad-bg:#3d1c18;
+      --shadow:0 1px 3px rgba(0,0,0,.4);
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;background:var(--bg);color:var(--ink);}
+  body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:15px;
+       padding-bottom:calc(150px + env(safe-area-inset-bottom));}
+  button{font:inherit;color:inherit;}
+  .wrap{max-width:720px;margin:0 auto;padding:0 14px;}
+
+  /* top bar */
+  .topbar{position:sticky;top:0;z-index:20;background:linear-gradient(120deg,#c2185b,#e91e63);color:#fff;
+          padding:calc(12px + env(safe-area-inset-top)) 0 14px;box-shadow:0 2px 10px rgba(120,0,40,.25);}
+  .topbar .wrap{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .topbar h1{margin:0;font-size:17px;font-weight:650;letter-spacing:.2px;}
+  .topbar .sub{font-size:12px;opacity:.85;margin-top:2px;}
+  .topbar .total{text-align:right;}
+  .topbar .total b{font-size:22px;font-variant-numeric:tabular-nums;display:block;line-height:1.1;}
+  .topbar .total span{font-size:11px;opacity:.85;}
+
+  .view{display:none;padding-top:14px;}
+  .view.active{display:block;}
+
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:var(--shadow);}
+  .card h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--pink-dark);margin:0 0 12px;}
+  .muted{color:var(--muted);}
+  .hint{font-size:12.5px;color:var(--muted);line-height:1.5;margin:8px 0 0;}
+
+  /* claim header */
+  .claim-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .claim-title{font-size:17px;font-weight:650;border:none;background:transparent;color:var(--ink);padding:2px 0;width:100%;
+               border-bottom:1px dashed transparent;}
+  .claim-title:focus{outline:none;border-bottom-color:var(--pink);}
+  .stats{display:flex;gap:16px;margin-top:10px;font-size:13px;color:var(--muted);flex-wrap:wrap;}
+  .stats b{color:var(--ink);font-variant-numeric:tabular-nums;}
+
+  /* receipt list */
+  .lines{display:flex;flex-direction:column;gap:10px;}
+  .line{display:flex;gap:12px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:14px;
+        padding:10px;box-shadow:var(--shadow);cursor:pointer;text-align:left;width:100%;}
+  .line:active{transform:scale(.99);}
+  .thumb{width:56px;height:56px;border-radius:10px;flex-shrink:0;background:var(--pink-light) center/cover no-repeat;
+         display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--pink-dark);
+         border:1px solid var(--line);}
+  .line .mid{flex:1;min-width:0;}
+  .line .desc{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .line .meta{font-size:12.5px;color:var(--muted);margin-top:3px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+  .line .amt{font-weight:700;font-variant-numeric:tabular-nums;font-size:16px;white-space:nowrap;}
+  .pill{display:inline-block;font-size:10.5px;padding:2px 8px;border-radius:20px;font-weight:650;letter-spacing:.02em;}
+  .p-pending{background:var(--warn-bg);color:var(--warn);}
+  .p-review{background:var(--warn-bg);color:var(--warn);}
+  .p-done{background:var(--good-bg);color:var(--good);}
+  .p-error{background:var(--bad-bg);color:var(--bad);}
+  .p-dup{background:var(--bad-bg);color:var(--bad);}
+  .spinner{width:14px;height:14px;border:2px solid var(--pink-mid);border-top-color:var(--pink-dark);border-radius:50%;
+           animation:spin .8s linear infinite;display:inline-block;vertical-align:-2px;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .empty{text-align:center;padding:34px 16px;color:var(--muted);}
+  .empty .big{font-size:42px;margin-bottom:6px;}
+
+  /* buttons */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;border-radius:12px;
+       padding:12px 16px;font-weight:650;font-size:14.5px;cursor:pointer;min-height:46px;}
+  .btn.primary{background:var(--btn);color:#fff;}
+  .btn.secondary{background:var(--paper);color:var(--pink-dark);border:1.5px solid var(--pink-dark);}
+  .btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);}
+  .btn.danger{background:transparent;color:var(--bad);border:1px solid var(--bad);}
+  .btn:disabled{opacity:.5;}
+  .btn.block{width:100%;}
+  .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .btn-col{display:flex;flex-direction:column;gap:10px;}
+
+  /* capture dock */
+  .dock{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));z-index:15;pointer-events:none;}
+  .dock .wrap{display:flex;justify-content:center;gap:10px;}
+  .snap{pointer-events:auto;background:var(--btn);color:#fff;border:none;border-radius:40px;padding:15px 26px;
+        font-size:16px;font-weight:700;box-shadow:0 6px 18px rgba(194,24,91,.45);display:flex;align-items:center;gap:10px;cursor:pointer;}
+  .snap svg{width:22px;height:22px;}
+  .mini{pointer-events:auto;background:var(--paper);color:var(--pink-dark);border:1.5px solid var(--pink-mid);border-radius:40px;
+        width:52px;height:52px;display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow);cursor:pointer;}
+  .mini svg{width:22px;height:22px;}
+
+  /* bottom nav */
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:16;background:var(--paper);border-top:1px solid var(--line);
+           padding-bottom:env(safe-area-inset-bottom);}
+  nav.tabs .wrap{display:grid;grid-template-columns:repeat(3,1fr);}
+  nav.tabs button{background:none;border:none;padding:9px 0 10px;font-size:11.5px;color:var(--muted);display:flex;flex-direction:column;
+                  align-items:center;gap:3px;cursor:pointer;}
+  nav.tabs button svg{width:22px;height:22px;}
+  nav.tabs button.active{color:var(--pink-dark);font-weight:650;}
+
+  /* forms */
+  label.f{display:block;font-size:11.5px;color:var(--muted);margin:0 0 5px;text-transform:uppercase;letter-spacing:.05em;}
+  .field{margin-bottom:12px;}
+  input.in, select.in, textarea.in{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;
+        background:var(--paper);color:var(--ink);font-family:inherit;}
+  input.in:focus, select.in:focus{outline:2px solid var(--pink);outline-offset:0;border-color:transparent;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;}
+  .chip{border:1px solid var(--line);background:var(--paper);border-radius:20px;padding:7px 12px;font-size:13px;cursor:pointer;color:var(--ink);}
+  .chip.on{background:var(--btn);border-color:var(--btn);color:#fff;}
+  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;}
+  .seg button{flex:1;border:none;background:var(--paper);padding:10px;font-size:13.5px;cursor:pointer;color:var(--ink);}
+  .seg button.on{background:var(--btn);color:#fff;font-weight:650;}
+
+  /* sheet dialog */
+  dialog.sheet{border:none;padding:0;margin:0;margin-top:auto;width:100%;max-width:720px;margin-left:auto;margin-right:auto;
+               max-height:94vh;border-radius:18px 18px 0 0;background:var(--paper);color:var(--ink);}
+  dialog.sheet::backdrop{background:rgba(20,5,12,.55);}
+  dialog.sheet[open]{animation:up .2s ease-out;}
+  @keyframes up{from{transform:translateY(30px);opacity:.4;}to{transform:none;opacity:1;}}
+  .sheet-head{position:sticky;top:0;background:var(--paper);display:flex;justify-content:space-between;align-items:center;
+              padding:14px 16px;border-bottom:1px solid var(--line);z-index:2;}
+  .sheet-head h3{margin:0;font-size:16px;}
+  .sheet-body{padding:16px;padding-bottom:calc(20px + env(safe-area-inset-bottom));}
+  .x{background:none;border:none;font-size:24px;line-height:1;color:var(--muted);cursor:pointer;padding:4px 8px;}
+  .preview{width:100%;max-height:46vh;object-fit:contain;border-radius:12px;background:#111;display:block;margin-bottom:14px;cursor:zoom-in;}
+  .preview-pdf{height:120px;border-radius:12px;background:var(--pink-light);display:flex;align-items:center;justify-content:center;
+               color:var(--pink-dark);font-weight:700;margin-bottom:14px;flex-direction:column;gap:4px;}
+  .err{background:var(--bad-bg);color:var(--bad);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px;}
+  .note{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px;}
+
+  /* history */
+  .hist{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer;}
+  .hist:last-child{border-bottom:none;}
+  .hist b{font-variant-numeric:tabular-nums;}
+
+  .toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2a2a2a;color:#fff;
+         padding:10px 16px;border-radius:10px;font-size:14px;z-index:100;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center;}
+  .toast.show{opacity:.95;}
+  .full{position:fixed;inset:0;background:#000;z-index:200;display:none;align-items:center;justify-content:center;}
+  .full.show{display:flex;}
+  .full img{max-width:100%;max-height:100%;object-fit:contain;touch-action:pinch-zoom;}
+  canvas.sig{width:100%;height:150px;border:1px dashed var(--muted);border-radius:10px;background:#fff;touch-action:none;}
+  .hidden{display:none !important;}
+  input[type=file]{display:none;}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <div>
+      <h1 id="topTitle">Expense Claims</h1>
+      <div class="sub" id="topSub">Current claim</div>
+    </div>
+    <div class="total"><b id="topTotal">$0.00</b><span id="topCount">0 receipts</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ============ CLAIM VIEW ============ -->
+  <section class="view active" id="view-claim">
+    <div class="card" id="readonlyBanner" style="display:none;">
+      <div class="note" style="margin:0 0 10px;">You're viewing a submitted claim.</div>
+      <div class="btn-row">
+        <button class="btn ghost" id="backToCurrent">Back to current</button>
+        <button class="btn secondary" id="reopenClaim">Reopen for edits</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="claim-head">
+        <input class="claim-title" id="claimTitle" aria-label="Claim name" placeholder="Claim name">
+      </div>
+      <div class="stats">
+        <span>Receipts <b id="stCount">0</b></span>
+        <span>Period <b id="stPeriod">—</b></span>
+        <span id="stCheckWrap">To check <b id="stCheck">0</b></span>
+      </div>
+    </div>
+
+    <div class="lines" id="lines"></div>
+
+    <div class="card" style="margin-top:14px;" id="finishCard">
+      <h2>Finish &amp; send</h2>
+      <div class="btn-col">
+        <button class="btn primary block" id="exportBtn">Share claim pack (PDF)</button>
+        <div class="btn-row">
+          <button class="btn secondary" id="downloadBtn">Download PDF</button>
+          <button class="btn ghost" id="manualBtn">+ Manual line</button>
+        </div>
+        <button class="btn ghost block" id="submitBtn">Mark submitted &amp; start a new claim</button>
+      </div>
+      <p class="hint">The claim pack is one PDF: the Staff Cash Reimbursement Form (with your details, lines and saved signature) followed by every receipt, in date order. "Share" opens Android's share sheet so you can send it by Outlook, Teams, OneDrive, etc.</p>
+    </div>
+  </section>
+
+  <!-- ============ HISTORY VIEW ============ -->
+  <section class="view" id="view-history">
+    <div class="card">
+      <h2>Claims</h2>
+      <div id="histList"></div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS VIEW ============ -->
+  <section class="view" id="view-settings">
+    <div class="card">
+      <h2>Your details (printed on the form)</h2>
+      <div class="field"><label class="f" for="pStaff">Staff name</label><input class="in" id="pStaff" autocomplete="name"></div>
+      <div class="grid2">
+        <div class="field"><label class="f" for="pPosition">Position</label><input class="in" id="pPosition"></div>
+        <div class="field"><label class="f" for="pDept">Department</label><input class="in" id="pDept"></div>
+      </div>
+      <div class="field"><label class="f" for="pAcctName">Account name</label><input class="in" id="pAcctName"></div>
+      <div class="grid2">
+        <div class="field"><label class="f" for="pBsb">BSB</label><input class="in" id="pBsb" inputmode="numeric" placeholder="000-000"></div>
+        <div class="field"><label class="f" for="pAcctNo">Account no.</label><input class="in" id="pAcctNo" inputmode="numeric"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label class="f" for="pBank">Bank</label><input class="in" id="pBank"></div>
+        <div class="field"><label class="f" for="pBranch">Branch</label><input class="in" id="pBranch"></div>
+      </div>
+      <p class="hint">Saved only on this phone. Nothing is uploaded anywhere.</p>
+    </div>
+
+    <div class="card">
+      <h2>Signature</h2>
+      <canvas class="sig" id="sigPad"></canvas>
+      <div class="btn-row" style="margin-top:10px;">
+        <button class="btn ghost" id="sigClear">Clear</button>
+        <button class="btn secondary" id="sigSave">Save signature</button>
+      </div>
+      <p class="hint" id="sigStatus">Optional. If saved, it's placed on the "Staff Signature" line of every exported form.</p>
+    </div>
+
+    <div class="card">
+      <h2>Receipt reading</h2>
+      <div class="seg" id="readMode">
+        <button data-mode="ocr">Free on-device OCR</button>
+        <button data-mode="ai">Claude AI</button>
+      </div>
+      <div id="aiSettings" class="hidden" style="margin-top:12px;">
+        <div class="field"><label class="f" for="apiKey">Anthropic API key</label>
+          <input class="in" id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:14px;"><input type="checkbox" id="rememberKey" style="display:inline;width:18px;height:18px;"> Remember key on this phone</label>
+        <p class="hint">Much more accurate on crumpled, faded or handwritten receipts, and fills the category and merchant. Uses your own API credits (roughly a cent or two per receipt). Each receipt image is sent to api.anthropic.com for reading. If the key isn't remembered it's forgotten when the app closes.</p>
+      </div>
+      <p class="hint" id="ocrHint">OCR runs on the phone, free, and works offline once it has loaded once. It's good with clear printed receipts; always glance at the amount and date.</p>
+    </div>
+
+    <div class="card">
+      <h2>Backup &amp; storage</h2>
+      <div class="btn-row">
+        <button class="btn secondary" id="backupBtn">Export backup</button>
+        <button class="btn ghost" id="restoreBtn">Restore backup</button>
+      </div>
+      <input type="file" id="restoreInput" accept="application/json,.json">
+      <p class="hint" id="storageInfo">Everything is stored in this browser on this phone. Export a backup before clearing app data or changing phones.</p>
+    </div>
+
+    <div class="card" id="installCard">
+      <h2>Install on your phone</h2>
+      <button class="btn primary block hidden" id="installBtn">Install app</button>
+      <p class="hint">In Chrome on Android: menu ⋮ → <b>Add to Home screen</b> (or <b>Install app</b>). Once installed it opens full screen, works offline, and appears in the Share menu so you can send emailed receipts (Uber, Qantas, hotel invoices) straight into your current claim.</p>
+    </div>
+  </section>
+</main>
+
+<!-- capture dock -->
+<div class="dock" id="dock">
+  <div class="wrap">
+    <button class="mini" id="pickBtn" aria-label="Choose photo or PDF">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+    </button>
+    <button class="snap" id="snapBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      Snap receipt
+    </button>
+  </div>
+</div>
+<input type="file" id="cameraInput" accept="image/*" capture="environment">
+<input type="file" id="fileInput" accept="image/*,application/pdf" multiple>
+
+<nav class="tabs">
+  <div class="wrap">
+    <button data-view="claim" class="active">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7L16 1l-3 2-3-2-3 2z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+      Claim</button>
+    <button data-view="history">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      History</button>
+    <button data-view="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+      Me</button>
+  </div>
+</nav>
+
+<!-- edit sheet -->
+<dialog class="sheet" id="editSheet">
+  <div class="sheet-head"><h3 id="editTitle">Receipt</h3><button class="x" id="editClose" aria-label="Close">×</button></div>
+  <div class="sheet-body">
+    <div id="editPreview"></div>
+    <div id="editMsg"></div>
+    <div class="grid2">
+      <div class="field"><label class="f" for="eAmount">Amount (inc GST)</label><input class="in" id="eAmount" inputmode="decimal" placeholder="0.00"></div>
+      <div class="field"><label class="f" for="eDate">Date</label><input class="in" id="eDate" type="date"></div>
+    </div>
+    <div class="field"><label class="f">Category</label><div class="chips" id="eCats"></div></div>
+    <div class="field"><label class="f" for="eDesc">Description on form</label><input class="in" id="eDesc" placeholder="e.g. Fuel – BP Yennora"></div>
+    <div class="btn-col">
+      <button class="btn primary block" id="eSave">Save</button>
+      <div class="btn-row">
+        <button class="btn ghost" id="eReread">↻ Read again</button>
+        <button class="btn danger" id="eDelete">Delete</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<div class="full" id="fullView"><img id="fullImg" alt="Receipt"></div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
